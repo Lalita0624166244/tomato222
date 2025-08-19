@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Teachable Machine + HiveMQ</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <!-- TensorFlow + Teachable Machine -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+  
+  <!-- MQTT over WebSocket -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; margin:0; padding:0; }
+    #webcam-container { max-width: 100%; margin: 10px auto; }
+    video { max-width: 100%; height: auto; }
+    #label-container { margin: 10px; font-size: 1.2em; }
+    button { padding: 10px 20px; font-size: 1em; margin: 5px; }
+    #status { margin: 5px; color: green; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h3>Teachable Machine + HiveMQ</h3>
+  <div id="status">Status: Not connected</div>
+  <button onclick="init('environment')">Start (Back Camera)</button>
+  <button onclick="init('user')">Start (Front Camera)</button>
+  <button onclick="stop()">Stop</button>
+
+  <div id="webcam-container"></div>
+  <div id="label-container"></div>
+
+  <script>
+    const URL = "https://teachablemachine.withgoogle.com/models/XEDFXkCZA/"; // เปลี่ยนเป็นโมเดลคุณเอง
+
+    let model, webcam, labelContainer, maxPredictions;
+
+    // ----------------------------
+    // MQTT Setup
+    // ----------------------------
+    let mqttClient;
+    const brokerUrl = 'wss://broker.hivemq.com:8000/mqtt';
+    const topic = 'tomato_2'; // เปลี่ยนเป็น topic ของคุณ
+    const clientId = 'clientId-LTh2HVWQku'; // เปลี่ยนเป็น Client ID ของคุณ
+
+    function connectMQTT() {
+      mqttClient = mqtt.connect(brokerUrl, { clientId: clientId });
+
+      mqttClient.on('connect', function () {
+        console.log('Connected to HiveMQ over WebSocket as', clientId);
+        document.getElementById("status").innerText = "Status: Connected to HiveMQ";
+        mqttClient.subscribe(topic, function (err) {
+          if (!err) console.log('Subscribed to topic:', topic);
+        });
+      });
+
+      mqttClient.on('error', function(err){
+        console.error('MQTT connection error:', err);
+        document.getElementById("status").innerText = "Status: MQTT Error";
+      });
+
+      mqttClient.on('message', function(topic, message){
+        console.log('Received message from broker:', message.toString());
+      });
+    }
+
+    // ----------------------------
+    // Teachable Machine Setup
+    // ------------------------
